@@ -1,0 +1,30 @@
+# Backend
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+sqlalchemy==2.0.25
+pydantic==2.5.3
+python-multipart==0.0.6
+aiofiles==23.2.1
+
+# ML/DL
+torch==2.1.2
+torchvision==0.16.2
+ultralytics==8.1.0  # YOLOv8 и YOLOv11
+transformers==4.36.2  # RT-DETR и DETR
+datasets==2.16.1
+pycocotools==2.0.7
+
+# Evaluation
+opencv-python==4.9.0.80
+numpy==1.26.3
+pandas==2.1.4
+matplotlib==3.8.2
+seaborn==0.13.1
+
+# Reports
+reportlab==4.0.9
+openpyxl==3.1.2
+
+# Utils
+Pillow==10.2.0
+tqdm==4.66.1

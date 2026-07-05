@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PCB Defect Detection - История</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        header {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        h1 { color: #667eea; margin-bottom: 10px; }
+        .back-link { color: #667eea; text-decoration: none; }
+        .back-link:hover { text-decoration: underline; }
+        .actions {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+        }
+        .actions button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .actions button:hover { background: #5568d3; }
+        .actions button.danger { background: #ef4444; }
+        .actions button.danger:hover { background: #dc2626; }
+        .history-list {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+        }
+        .history-item {
+            border: 1px solid #eee;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+        .history-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .history-item-header h3 { color: #667eea; }
+        .timestamp { color: #666; font-size: 14px; }
+        .detection-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        .info-item {
+            background: #f9f9f9;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .info-label { font-size: 12px; color: #666; }
+        .info-value { font-size: 18px; font-weight: bold; color: #333; }
+        .detections-list { margin-top: 15px; }
+        .detection-item {
+            background: #f9f9f9;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .detection-class { font-weight: bold; color: #667eea; }
+        .detection-confidence { color: #10b981; }
+        .no-history { text-align: center; padding: 40px; color: #666; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📝 История проверок</h1>
+            <a href="/" class="back-link">← На главную</a>
+        </header>
+        
+        <div class="actions">
+            <button onclick="loadHistory()">🔄 Обновить</button>
+            <button onclick="downloadReport()">💾 Скачать отчёт</button>
+            <button class="danger" onclick="clearHistory()">🧺 Очистить историю</button>
+        </div>
+        
+        <div class="history-list" id="history-list">
+            <div class="no-history"><p>Загрузка истории...</p></div>
+        </div>
+    </div>
+    
+    <script>
+        async function loadHistory() {
+            try {
+                const response = await fetch('/api/history');
+                const history = await response.json();
+                const container = document.getElementById('history-list');
+                
+                if (history.length === 0) {
+                    container.innerHTML = '<div class="no-history"><p>Нет записей в истории. Выполните сканирование изображения.</p></div>';
+                    return;
+                }
+                
+                container.innerHTML = '';
+                history.slice().reverse().slice(0, 20).forEach((item, index) => {
+                    const historyItem = document.createElement('div');
+                    historyItem.className = 'history-item';
+                    const timestamp = new Date(item.timestamp).toLocaleString('ru-RU');
+                    
+                    let detectionsHtml = '';
+                    if (item.detections && item.detections.length > 0) {
+                        detectionsHtml = '<div class="detections-list"><h4>Обнаруженные дефекты:</h4>';
+                        item.detections.forEach(det => {
+                            detectionsHtml += `
+                                <div class="detection-item">
+                                    <span class="detection-class">${det.class}</span>
+                                    <span class="detection-confidence">${(det.confidence * 100).toFixed(1)}%</span>
+                                </div>`;
+                        });
+                        detectionsHtml += '</div>';
+                    }
+                    
+                    historyItem.innerHTML = `
+                        <div class="history-item-header">
+                            <h3>Проверка #${history.length - index}</h3>
+                            <span class="timestamp">${timestamp}</span>
+                        </div>
+                        <div class="detection-info">
+                            <div class="info-item">
+                                <div class="info-label">Модель</div>
+                                <div class="info-value">${item.model_used || '-'}</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Время инференса</div>
+                                <div class="info-value">${item.inference_time_ms || 0} мс</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Найдено объектов</div>
+                                <div class="info-value">${item.num_detections || 0}</div>
+                            </div>
+                        </div>
+                        ${detectionsHtml}`;
+                    container.appendChild(historyItem);
+                });
+            } catch (error) {
+                console.error('Ошибка:', error);
+                document.getElementById('history-list').innerHTML = 
+                    '<div class="no-history"><p style="color: red;">Ошибка загрузки истории</p></div>';
+            }
+        }
+        
+        async function clearHistory() {
+            if (confirm('Вы уверены, что хотите очистить историю?')) {
+                try {
+                    await fetch('/api/history', { method: 'DELETE' });
+                    loadHistory();
+                } catch (error) { alert('Ошибка очистки истории'); }
+            }
+        }
+        
+        async function downloadReport() {
+            window.location.href = '/api/reports/comparison';
+        }
+        
+        loadHistory();
+    </script>
+</body>
+</html>

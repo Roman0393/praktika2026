@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PCB Defect Detection - Проверка</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        h1 {
+            color: #667eea;
+        }
+        
+        .back-link {
+            display: inline-block;
+            margin-top: 10px;
+            color: #667eea;
+            text-decoration: none;
+        }
+        
+        .back-link:hover {
+            text-decoration: underline;
+        }
+        
+        .upload-section {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        select, input[type="range"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        
+        input[type="file"] {
+            padding: 10px;
+        }
+        
+        button {
+            background: #667eea;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #5568d3;
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .result-section {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            display: none;
+        }
+        
+        .result-section.active {
+            display: block;
+        }
+        
+        .image-container {
+            text-align: center;
+            margin: 20px 0;
+        }
+        
+        .image-container img {
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .detections-list {
+            margin-top: 20px;
+        }
+        
+        .detection-item {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
+        
+        .detection-class {
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .detection-confidence {
+            color: #10b981;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📸 Сканирование PCB</h1>
+            <a href="/" class="back-link">← На главную</a>
+        </header>
+        
+        <div class="upload-section">
+            <h2>Загрузка изображения</h2>
+            
+            <div class="form-group">
+                <label for="model-select">Выберите модель:</label>
+                <select id="model-select">
+                    <option value="yolov8s">YOLOv8s</option>
+                    <option value="yolov11s">YOLOv11s</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="confidence">Порог уверенности: <span id="confidence-value">0.5</span></label>
+                <input type="range" id="confidence" min="0.1" max="1.0" step="0.1" value="0.5">
+            </div>
+            
+            <div class="form-group">
+                <label for="image-upload">Выберите изображение:</label>
+                <input type="file" id="image-upload" accept="image/*">
+            </div>
+            
+            <button onclick="detectDefects()" id="detect-btn">🔍 Выполнить сканирование</button>
+        </div>
+        
+        <div id="result-section" class="result-section">
+            <h2>Результаты сканирования</h2>
+            
+            <div class="image-container">
+                <img id="result-image" alt="Результат">
+            </div>
+            
+            <div id="detections-info"></div>
+        </div>
+    </div>
+    
+    <script>
+        // Обновление значения confidence
+        document.getElementById('confidence').addEventListener('input', function(e) {
+            document.getElementById('confidence-value').textContent = e.target.value;
+        });
+        
+        async function detectDefects() {
+            const fileInput = document.getElementById('image-upload');
+            const modelSelect = document.getElementById('model-select');
+            const confidenceInput = document.getElementById('confidence');
+            const detectBtn = document.getElementById('detect-btn');
+            
+            if (!fileInput.files[0]) {
+                alert('Выберите изображение');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            
+            detectBtn.disabled = true;
+            detectBtn.textContent = '⌛ Обработка...';
+            
+            try {
+                const response = await fetch(`/api/detect/upload?model_name=${modelSelect.value}&confidence=${confidenceInput.value}`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showResults(data);
+                } else {
+                    alert(`Ошибка: ${data.detail}`);
+                }
+            } catch (error) {
+                alert(`Ошибка: ${error.message}`);
+            } finally {
+                detectBtn.disabled = false;
+                detectBtn.textContent = '🔍 Выполнить сканирование';
+            }
+        }
+        
+        function showResults(data) {
+            const resultSection = document.getElementById('result-section');
+            const resultImage = document.getElementById('result-image');
+            const detectionsInfo = document.getElementById('detections-info');
+            
+            resultImage.src = data.result_image_url;
+            
+            let html = `
+                <h3>Информация:</h3>
+                <p><strong>Модель:</strong> ${data.detection.model_used}</p>
+                <p><strong>Время инференса:</strong> ${data.detection.inference_time_ms} мс</p>
+                <p><strong>Найдено объектов:</strong> ${data.detection.num_detections}</p>
+                
+                <h3>Обнаруженные дефекты:</h3>
+                <div class="detections-list">
+            `;
+            
+            data.detection.detections.forEach((det, index) => {
+                html += `
+                    <div class="detection-item">
+                        <span class="detection-class">${det.class}</span> - 
+                        <span class="detection-confidence">${(det.confidence * 100).toFixed(1)}%</span>
+                        <br>
+                        <small>BBox: [${det.bbox.x1.toFixed(0)}, ${det.bbox.y1.toFixed(0)}, ${det.bbox.x2.toFixed(0)}, ${det.bbox.y2.toFixed(0)}]</small>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            detectionsInfo.innerHTML = html;
+            resultSection.classList.add('active');
+        }
+    </script>
+</body>
+</html>

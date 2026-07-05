@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PCB Defect Detection - Сравнение</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        header {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        h1 {
+            color: #667eea;
+        }
+        
+        .back-link {
+            display: inline-block;
+            margin-top: 10px;
+            color: #667eea;
+            text-decoration: none;
+        }
+        
+        .upload-section {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        
+        button {
+            background: #667eea;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        
+        button:hover {
+            background: #5568d3;
+        }
+        
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .model-result {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+        }
+        
+        .model-result img {
+            width: 100%;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+        
+        .model-title {
+            font-size: 1.3em;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📐 Сравнение моделей</h1>
+            <a href="/" class="back-link">← На главную</a>
+        </header>
+        
+        <div class="upload-section">
+            <h2>Загрузите изображение для сравнения моделей</h2>
+            
+            <div class="form-group">
+                <label for="image-upload">Выберите изображение:</label>
+                <input type="file" id="image-upload" accept="image/*">
+            </div>
+            
+            <button onclick="compareModels()" id="compare-btn">📉 Сравнить модели</button>
+        </div>
+        
+        <div id="results-container" class="results-grid"></div>
+    </div>
+    
+    <script>
+        async function compareModels() {
+            const fileInput = document.getElementById('image-upload');
+            const compareBtn = document.getElementById('compare-btn');
+            
+            if (!fileInput.files[0]) {
+                alert('Пожалуйста, выберите изображение');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            
+            compareBtn.disabled = true;
+            compareBtn.textContent = '⌛ Обработка...';
+            
+            try {
+                const response = await fetch('/api/compare/upload?confidence=0.5', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showComparison(data);
+                } else {
+                    alert(`Ошибка: ${data.detail}`);
+                }
+            } catch (error) {
+                alert(`Ошибка: ${error.message}`);
+            } finally {
+                compareBtn.disabled = false;
+                compareBtn.textContent = '📉 Сравнить модели';
+            }
+        }
+        
+        function showComparison(data) {
+            const container = document.getElementById('results-container');
+            container.innerHTML = '';
+            
+            for (const [modelName, imageUrl] of Object.entries(data.result_image_urls)) {
+                const modelDiv = document.createElement('div');
+                modelDiv.className = 'model-result';
+                
+                const detection = data.comparison.results[modelName];
+                
+                modelDiv.innerHTML = `
+                    <div class="model-title">${modelName.toUpperCase()}</div>
+                    <p><strong>Найдено объектов:</strong> ${detection.num_detections}</p>
+                    <p><strong>Время:</strong> ${detection.inference_time_ms} мс</p>
+                    <img src="${imageUrl}" alt="${modelName}">
+                `;
+                
+                container.appendChild(modelDiv);
+            }
+        }
+    </script>
+</body>
+</html>
